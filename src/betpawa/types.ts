@@ -6,6 +6,10 @@ export interface BetPawaExecutionResult {
   submittedOdds?: number;
   stakePlaced?: number;
   kellyFractionApplied?: number;
+  /** True when this stake is the flat NO_EDGE_FLAT_STAKE override (see
+   * guardrails/kelly.ts) rather than a Kelly-derived amount — the model
+   * found no edge on this match but the user has chosen to bet anyway. */
+  noEdgeFlat?: boolean;
   slipRef?: string;
   screenshotPath?: string;
   errorMessage?: string;
@@ -21,7 +25,7 @@ export interface BetPawaExecutionResult {
 
 export type ResolveStakeResult =
   | { abstain: true; reason: string }
-  | { abstain: false; stake: number; kellyFractionApplied?: number };
+  | { abstain: false; stake: number; kellyFractionApplied?: number; noEdgeFlat?: boolean };
 
 /**
  * Injected into the browser-automation layer (placeBet.ts) so the real

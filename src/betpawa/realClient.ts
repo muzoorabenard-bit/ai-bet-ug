@@ -37,6 +37,7 @@ export const realClient: BetPawaClient = {
           submittedOdds: result.observedOdds,
           stakePlaced: result.stake,
           kellyFractionApplied: result.kellyFractionApplied,
+          noEdgeFlat: result.noEdgeFlat,
         };
       }
 
@@ -48,6 +49,7 @@ export const realClient: BetPawaClient = {
         submittedOdds: result.observedOdds,
         stakePlaced: result.stake,
         kellyFractionApplied: result.kellyFractionApplied,
+        noEdgeFlat: result.noEdgeFlat,
         slipRef: result.slipRef,
         screenshotPath,
       };

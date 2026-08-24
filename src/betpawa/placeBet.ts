@@ -9,6 +9,7 @@ export interface PlaceBetFlowResult {
   observedOdds: number;
   stake: number;
   kellyFractionApplied?: number;
+  noEdgeFlat?: boolean;
   slipRef?: string;
 }
 
@@ -101,14 +102,14 @@ export async function placeBetFlow(
   if (stakeDecision.abstain) {
     throw new AbstainError(stakeDecision.reason);
   }
-  const { stake, kellyFractionApplied } = stakeDecision;
+  const { stake, kellyFractionApplied, noEdgeFlat } = stakeDecision;
 
   await page.locator(`[data-test-id="${target.dataTestId}"]`).click();
   await page.waitForSelector(SELECTORS.betSlip.stakeInput, { timeout: 10000 });
   await page.fill(SELECTORS.betSlip.stakeInput, String(stake));
 
   if (opts.dryRun) {
-    return { observedOdds, stake, kellyFractionApplied };
+    return { observedOdds, stake, kellyFractionApplied, noEdgeFlat };
   }
 
   // Balance delta is the authoritative success/failure signal, not any
@@ -141,5 +142,5 @@ export async function placeBetFlow(
     // the balance delta; the real slip id is visible in BetPawa's "My Bets".
   }
 
-  return { observedOdds, stake, kellyFractionApplied, slipRef };
+  return { observedOdds, stake, kellyFractionApplied, noEdgeFlat, slipRef };
 }

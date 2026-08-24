@@ -87,7 +87,12 @@ export async function processBet(bet: RecommendedBet, settings: Settings): Promi
       return { abstain: true, reason: stakeGuardrailResult.reason };
     }
 
-    return { abstain: false, stake: kelly.stake, kellyFractionApplied: kelly.appliedFraction };
+    return {
+      abstain: false,
+      stake: kelly.stake,
+      kellyFractionApplied: kelly.appliedFraction,
+      noEdgeFlat: kelly.noEdgeFlat,
+    };
   };
 
   try {
@@ -167,7 +172,8 @@ export async function processBet(bet: RecommendedBet, settings: Settings): Promi
 
     const label = dryRun ? "🧪 DRY RUN" : "✅ BET PLACED";
     await notifyTelegram(
-      `${label}\n${bet.league}: ${bet.home_team} vs ${bet.away_team}\n${bet.market} — ${bet.selection}\n` +
+      `${label}${result.noEdgeFlat ? " (⚠️ no edge — flat stake by policy)" : ""}\n` +
+        `${bet.league}: ${bet.home_team} vs ${bet.away_team}\n${bet.market} — ${bet.selection}\n` +
         `Stake: ${result.stakePlaced} UGX @ ${result.submittedOdds}` +
         (result.slipRef ? `\nSlip: ${result.slipRef}` : ""),
     );
