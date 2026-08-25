@@ -1,12 +1,21 @@
 import { supabase } from "./client.js";
 import type { BetPlacement, BetPlacementStatus } from "./types.js";
 
+// 2026-08-25: dry_run_success deliberately excluded — a simulation must
+// never permanently block a real placement attempt on the same match. This
+// bit for real: dry_run defaulted to true on every recommendation until
+// earlier today, so a manual dry-run test run left a dry_run_success row
+// behind, and this check then refused to let the real bet through for the
+// rest of the day. No real money or BetPawa state is ever touched by a dry
+// run, so it was never a meaningful signal for "don't submit this bet
+// twice" — only in_progress/success are. Mirror of the DB-level partial
+// unique index in supabase/migrations/0009_dry_run_never_blocks_real_bet.sql.
 export async function countActivePlacements(recommendedBetId: number): Promise<number> {
   const { count, error } = await supabase
     .from("bet_placements")
     .select("id", { count: "exact", head: true })
     .eq("recommended_bet_id", recommendedBetId)
-    .in("status", ["in_progress", "success", "dry_run_success"]);
+    .in("status", ["in_progress", "success"]);
 
   if (error) throw new Error(`Failed to count active placements: ${error.message}`);
   return count ?? 0;
