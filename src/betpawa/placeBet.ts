@@ -1,7 +1,7 @@
 import type { Page } from "playwright";
 import type { RecommendedBet } from "../db/types.js";
 import { SELECTORS } from "./selectors.js";
-import { findMarketCardButtons } from "./marketCard.js";
+import { findMarketCardButtons, getMarketCardButtonHandle } from "./marketCard.js";
 import { readBalance } from "./session.js";
 import { AbstainError, PreSubmitError, type ResolveStake } from "./types.js";
 
@@ -104,7 +104,22 @@ export async function placeBetFlow(
   }
   const { stake, kellyFractionApplied, noEdgeFlat } = stakeDecision;
 
-  await page.locator(`[data-test-id="${target.dataTestId}"]`).click();
+  // Re-located fresh at click time via label-within-card, not clicked via
+  // target.dataTestId directly — BetPawa reuses the same data-test-id across
+  // every line of an Over/Under card (seen live 2026-08-25: 6 buttons, one
+  // shared id), so a bare `[data-test-id="..."]` locator throws a Playwright
+  // strict-mode violation instead of picking the right one.
+  try {
+    const buttonHandle = await getMarketCardButtonHandle(page, heading, wantedLabel);
+    if (!buttonHandle) {
+      throw new Error(`could not re-locate selection '${wantedLabel}' within the "${heading}" market card at click time`);
+    }
+    await buttonHandle.click();
+  } catch (err) {
+    throw new PreSubmitError(
+      `failed to click selection '${wantedLabel}': ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
   await page.waitForSelector(SELECTORS.betSlip.stakeInput, { timeout: 10000 });
   await page.fill(SELECTORS.betSlip.stakeInput, String(stake));
 

@@ -1,8 +1,14 @@
-import type { Page } from "playwright";
+import type { ElementHandle, Page } from "playwright";
 
 export interface MarketCardButton {
   label: string;
   odds: string;
+  // ⚠️ NOT reliably unique — BetPawa reuses the same data-test-id across
+  // every line of an Over/Under card (e.g. "odd-5000-5002" appears on
+  // Under 0.5, 1.5, 2.5, 3.5, 4.5 and 5.5 alike, seen live 2026-08-25).
+  // Kept here for logging/debugging only — clicking must go through
+  // getMarketCardButtonHandle (label-scoped within the correct card), never
+  // a page-wide `[data-test-id="..."]` locator built from this field.
   dataTestId: string;
 }
 
@@ -36,4 +42,49 @@ export async function findMarketCardButtons(page: Page, headingText: string): Pr
     }
     return null;
   }, headingText);
+}
+
+/**
+ * Same card-scoping walk as findMarketCardButtons, but returns a live
+ * ElementHandle for the one button matching `wantedLabel`, re-queried fresh
+ * at click time — necessary because data-test-id alone can't disambiguate
+ * an Over/Under card's lines (see the comment on MarketCardButton), so the
+ * click must go through the same label-within-card logic that identified
+ * the right button in the first place, not a bare attribute selector.
+ */
+export async function getMarketCardButtonHandle(
+  page: Page,
+  headingText: string,
+  wantedLabel: string,
+): Promise<ElementHandle<Element> | null> {
+  const handle = await page.evaluateHandle(
+    (args: { wantedHeading: string; wantedLabel: string }) => {
+      const { wantedHeading, wantedLabel } = args;
+      const all = Array.from(document.querySelectorAll("*"));
+      const heading = all.find((el) => el.textContent?.trim() === wantedHeading && el.children.length <= 1);
+      if (!heading) return null;
+
+      let node: Element | null = heading;
+      while (node && node !== document.body) {
+        const buttons = node.querySelectorAll('[data-test-class="events-odds event-odds"]');
+        if (buttons.length > 0) {
+          return (
+            Array.from(buttons).find(
+              (b) => (b.querySelector('[class*="_label_"]')?.textContent ?? "") === wantedLabel,
+            ) ?? null
+          );
+        }
+        node = node.parentElement;
+      }
+      return null;
+    },
+    { wantedHeading: headingText, wantedLabel },
+  );
+
+  const element = handle.asElement();
+  if (!element) {
+    await handle.dispose();
+    return null;
+  }
+  return element as ElementHandle<Element>;
 }
