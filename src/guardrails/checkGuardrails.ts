@@ -57,8 +57,8 @@ export interface StakeGuardrailContext {
 }
 
 /**
- * Re-checked a second time, once the real Kelly-computed stake is known
- * (the real odds, and therefore the real stake, are only available at
+ * Re-checked a second time, once the real flat stake is decided (the real
+ * odds, and therefore which flat amount applies, are only available at
  * placement time — see src/guardrails/kelly.ts).
  */
 export function checkStakeGuardrails(ctx: StakeGuardrailContext): GuardrailResult {

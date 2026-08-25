@@ -65,19 +65,18 @@ export async function processBet(bet: RecommendedBet, settings: Settings): Promi
   log.info({ dryRun, attemptNumber }, "placement started");
 
   // 3. The real stake is decided here, once the real odds are known (see
-  // resolveStake's doc comment in betpawa/types.ts) — Kelly math + a second
-  // guardrail pass against the actual computed number, never the flat
-  // recommended_stake Project Pi wrote days in advance.
+  // resolveStake's doc comment in betpawa/types.ts) — a flat amount by edge
+  // presence (see guardrails/kelly.ts) + a second guardrail pass against
+  // that number, never the flat recommended_stake Project Pi wrote days in
+  // advance.
   const resolveStake: ResolveStake = async (observedOdds) => {
     if (bet.model_probability === null) {
-      return { abstain: true, reason: "recommended_bets.model_probability is not set — cannot compute a Kelly stake" };
+      return { abstain: true, reason: "recommended_bets.model_probability is not set — cannot decide a stake" };
     }
 
-    const currentBankroll = await bankroll.getCurrentBalance();
     const kelly = computeKellyStake({
       modelProbability: bet.model_probability,
       odds: observedOdds,
-      bankroll: currentBankroll,
       settings,
     });
 
@@ -98,7 +97,6 @@ export async function processBet(bet: RecommendedBet, settings: Settings): Promi
     return {
       abstain: false,
       stake: kelly.stake,
-      kellyFractionApplied: kelly.appliedFraction,
       noEdgeFlat: kelly.noEdgeFlat,
     };
   };
