@@ -15,7 +15,15 @@ import { logger } from "./logger.js";
 // this cap exists purely for the case of a persistently broken
 // match/selector, so it eventually surfaces as a real 'failed' alert
 // instead of quietly retrying every cycle for days.
-const MAX_PRESUBMIT_ATTEMPTS = 10;
+//
+// Raised from 10 to 30 (2026-08-25): a real BetPawa slow patch (the same
+// one documented earlier — networkidle/login-page timeouts) burned through
+// 7 of 10 attempts in ~15 minutes' worth of manual retries with a match's
+// kickoff still 5 hours out, which risked giving up while there was still
+// plenty of time left before the market closed. 30 attempts at the normal
+// 30-minute cron cadence covers a full 15-hour degraded window before
+// surfacing a "needs review" alert.
+const MAX_PRESUBMIT_ATTEMPTS = 30;
 
 export async function processBet(bet: RecommendedBet, settings: Settings): Promise<void> {
   const log = logger.child({ recommendedBetId: bet.id });
