@@ -20,7 +20,7 @@ const ODDS_MOVEMENT_TOLERANCE = 0.1; // abort live placement if odds moved again
 // BetPawa's own labels 1:1 (chosen that way in analyze-matches's bridge
 // code); 1X2 and Draw No Bet's Home/Away need translating to 1/2 (same
 // numeric convention BetPawa uses for both markets).
-const SELECTION_LABELS: Record<string, Record<string, string>> = {
+export const SELECTION_LABELS: Record<string, Record<string, string>> = {
   "1X2": { Home: "1", Draw: "X", Away: "2" },
   "Double Chance": { "1X": "1X", X2: "X2", "12": "12" },
   BTTS: { Yes: "Yes", No: "No" },

@@ -10,10 +10,17 @@ name: Poll loop
 # budget for a private repo is ~2000 min/mo, and this repo should stay
 # private (it automates placing real bets in a way that breaches BetPawa's
 # Terms of Service; see README).
+#
+# capture-odds (added for Phase 2's analytical engine, project-pi) is a
+# read-only addition — navigates and reads BetPawa match pages for
+# bookmaker_odds_snapshots, never places anything. It exists purely so the
+# engine has real prices to price VALUE_BET/NO_EDGE decisions against and to
+# eventually backtest; it has no effect on run-once/resolve-events.
 on:
   schedule:
     - cron: "*/30 * * * *" # run-once: place anything already approved
     - cron: "20 5 * * *" # resolve-events: resolve + auto-approve today's fresh picks, 15 min after analyze-matches' 05:05 UTC cron (project-pi)
+    - cron: "35 5 * * *" # capture-odds: read-only BetPawa odds snapshot for project-pi's analytical engine (Phase 2) — 15 min after resolve-events, giving fetch-fixtures' 05:00 UTC cron time to populate the day's matches
   workflow_dispatch: {}
 
 concurrency:
@@ -89,3 +96,38 @@ jobs:
           BETPAWA_PASSWORD: ${{ secrets.BETPAWA_PASSWORD }}
           HEADLESS: "true"
         run: npm run resolve-events
+
+  capture-odds:
+    # Read-only — navigates and reads BetPawa match pages for project-pi's
+    # analytical engine (Phase 2), never places anything. Shares this
+    # workflow's concurrency group so it never runs a second BetPawa session
+    # alongside run-once/resolve-events.
+    if: github.event_name != 'schedule' || github.event.schedule == '35 5 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Cache Playwright browser binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - run: npx playwright install --with-deps chromium
+
+      - name: Capture BetPawa odds for today's fixtures
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BETPAWA_PHONE: ${{ secrets.BETPAWA_PHONE }}
+          BETPAWA_PASSWORD: ${{ secrets.BETPAWA_PASSWORD }}
+          HEADLESS: "true"
+        run: npm run capture-odds
