@@ -2,18 +2,18 @@
   "name": "ai-bet-ug",
   "version": "0.1.0",
   "private": true,
-  "description": "Soccer value-betting runner: polls Supabase for approved recommended bets and places them on BetPawa via Playwright, with dry-run/kill-switch/stake-cap guardrails.",
+  "description": "Soccer value-betting runner: polls Supabase for approved recommended bets and places them on BetPawa via Playwright, with dry-run/stake-cap guardrails.",
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "tsx src/index.ts",
     "run-once": "tsx src/cli/runOnce.ts",
     "seed-fake-bet": "tsx src/cli/seedFakeBet.ts",
-    "kill-switch": "tsx src/cli/setKillSwitch.ts",
     "migrate": "tsx src/cli/migrate.ts",
     "recon-login": "tsx src/cli/reconLogin.ts",
     "test-login": "tsx src/cli/testLogin.ts",
     "resolve-events": "tsx src/cli/resolveEvents.ts",
+    "capture-odds": "tsx src/cli/captureOdds.ts",
     "playwright:install": "playwright install chromium"
   },
   "dependencies": {

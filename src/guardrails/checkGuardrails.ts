@@ -22,10 +22,6 @@ export function checkPreflightGuardrails(ctx: PreflightGuardrailContext): Guardr
   const now = ctx.now ?? new Date();
   const minMinutes = ctx.minMinutesBeforeKickoff ?? DEFAULT_MIN_MINUTES_BEFORE_KICKOFF;
 
-  if (settings.kill_switch) {
-    return { allowed: false, reason: "kill_switch is on" };
-  }
-
   if (bet.status !== "approved") {
     return { allowed: false, reason: `bet status is '${bet.status}', not 'approved'` };
   }

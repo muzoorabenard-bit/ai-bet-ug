@@ -6,7 +6,7 @@ export interface BetPawaExecutionResult {
   submittedOdds?: number;
   stakePlaced?: number;
   kellyFractionApplied?: number;
-  /** True when this stake is the flat NO_EDGE_FLAT_STAKE override (see
+  /** True when this stake is the flat NO_EDGE_BANKROLL_PCT override (see
    * guardrails/kelly.ts) rather than a Kelly-derived amount — the model
    * found no edge on this match but the user has chosen to bet anyway. */
   noEdgeFlat?: boolean;

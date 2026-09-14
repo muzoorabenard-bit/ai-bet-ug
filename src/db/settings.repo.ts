@@ -10,15 +10,6 @@ export async function getSettings(): Promise<Settings> {
   return data as Settings;
 }
 
-export async function setKillSwitch(on: boolean): Promise<void> {
-  const { error } = await supabase
-    .from("settings")
-    .update({ kill_switch: on, updated_at: new Date().toISOString() })
-    .eq("id", true);
-
-  if (error) throw new Error(`Failed to update kill switch: ${error.message}`);
-}
-
 const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
@@ -48,20 +39,4 @@ export async function rolloverWeekIfDue(settings: Settings): Promise<Settings> {
 
   if (error) throw new Error(`Failed to roll over week: ${error.message}`);
   return data as Settings;
-}
-
-/**
- * Trips the kill switch due to a weekly drawdown breach. Guarded so it's a
- * no-op once already tripped — avoids churning updated_at/log spam every
- * poll cycle while the breaker stays tripped. The caller is responsible for
- * logging why.
- */
-export async function tripKillSwitchForDrawdown(): Promise<void> {
-  const { error } = await supabase
-    .from("settings")
-    .update({ kill_switch: true, updated_at: new Date().toISOString() })
-    .eq("id", true)
-    .eq("kill_switch", false);
-
-  if (error) throw new Error(`Failed to trip kill switch for drawdown: ${error.message}`);
 }

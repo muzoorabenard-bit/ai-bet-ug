@@ -65,10 +65,10 @@ export async function processBet(bet: RecommendedBet, settings: Settings): Promi
   log.info({ dryRun, attemptNumber }, "placement started");
 
   // 3. The real stake is decided here, once the real odds are known (see
-  // resolveStake's doc comment in betpawa/types.ts) — a flat amount by edge
-  // presence (see guardrails/kelly.ts) + a second guardrail pass against
-  // that number, never the flat recommended_stake Project Pi wrote days in
-  // advance.
+  // resolveStake's doc comment in betpawa/types.ts) — fractional-Kelly sized
+  // by edge and current bankroll (see guardrails/kelly.ts) + a second
+  // guardrail pass against that number, never the flat recommended_stake
+  // Project Pi wrote days in advance.
   const resolveStake: ResolveStake = async (observedOdds) => {
     if (bet.model_probability === null) {
       return { abstain: true, reason: "recommended_bets.model_probability is not set — cannot decide a stake" };
@@ -98,6 +98,7 @@ export async function processBet(bet: RecommendedBet, settings: Settings): Promi
       abstain: false,
       stake: kelly.stake,
       noEdgeFlat: kelly.noEdgeFlat,
+      kellyFractionApplied: kelly.kellyFraction,
     };
   };
 
@@ -178,7 +179,7 @@ export async function processBet(bet: RecommendedBet, settings: Settings): Promi
 
     const label = dryRun ? "🧪 DRY RUN" : "✅ BET PLACED";
     await notifyTelegram(
-      `${label}${result.noEdgeFlat ? " (⚠️ no edge — flat stake by policy)" : ""}\n` +
+      `${label}${result.noEdgeFlat ? " (⚠️ no edge — flat 2% bankroll stake by policy)" : ""}\n` +
         `${bet.league}: ${bet.home_team} vs ${bet.away_team}\n${bet.market} — ${bet.selection}\n` +
         `Stake: ${result.stakePlaced} UGX @ ${result.submittedOdds}` +
         (result.slipRef ? `\nSlip: ${result.slipRef}` : ""),
