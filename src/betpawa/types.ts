@@ -10,6 +10,11 @@ export interface BetPawaExecutionResult {
    * guardrails/kelly.ts) rather than a Kelly-derived amount — the model
    * found no edge on this match but the user has chosen to bet anyway. */
   noEdgeFlat?: boolean;
+  /** True when the actually-submitted stake was reduced below what Kelly
+   * sizing wanted because it exceeded the real live BetPawa balance at
+   * placement time (see placeBet.ts) — settings.current_bankroll is our own
+   * tracked figure and can drift from what's really in the account. */
+  balanceCapped?: boolean;
   slipRef?: string;
   screenshotPath?: string;
   errorMessage?: string;

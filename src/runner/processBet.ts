@@ -175,11 +175,15 @@ export async function processBet(bet: RecommendedBet, settings: Settings): Promi
       });
     }
 
-    log.info({ dryRun, stake: result.stakePlaced, slipRef: result.slipRef }, "placement completed");
+    log.info(
+      { dryRun, stake: result.stakePlaced, slipRef: result.slipRef, balanceCapped: result.balanceCapped },
+      "placement completed",
+    );
 
     const label = dryRun ? "🧪 DRY RUN" : "✅ BET PLACED";
     await notifyTelegram(
-      `${label}${result.noEdgeFlat ? " (⚠️ no edge — flat 2% bankroll stake by policy)" : ""}\n` +
+      `${label}${result.noEdgeFlat ? " (⚠️ no edge — flat 2% bankroll stake by policy)" : ""}` +
+        `${result.balanceCapped ? " (⚠️ stake reduced to fit real BetPawa balance)" : ""}\n` +
         `${bet.league}: ${bet.home_team} vs ${bet.away_team}\n${bet.market} — ${bet.selection}\n` +
         `Stake: ${result.stakePlaced} UGX @ ${result.submittedOdds}` +
         (result.slipRef ? `\nSlip: ${result.slipRef}` : ""),

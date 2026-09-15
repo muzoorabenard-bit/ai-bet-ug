@@ -38,6 +38,7 @@ export const realClient: BetPawaClient = {
           stakePlaced: result.stake,
           kellyFractionApplied: result.kellyFractionApplied,
           noEdgeFlat: result.noEdgeFlat,
+          balanceCapped: result.balanceCapped,
         };
       }
 
@@ -50,6 +51,7 @@ export const realClient: BetPawaClient = {
         stakePlaced: result.stake,
         kellyFractionApplied: result.kellyFractionApplied,
         noEdgeFlat: result.noEdgeFlat,
+        balanceCapped: result.balanceCapped,
         slipRef: result.slipRef,
         screenshotPath,
       };

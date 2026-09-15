@@ -10,8 +10,15 @@ export interface PlaceBetFlowResult {
   stake: number;
   kellyFractionApplied?: number;
   noEdgeFlat?: boolean;
+  balanceCapped?: boolean;
   slipRef?: string;
 }
+
+// Floor below which a real-balance-capped stake isn't worth attempting —
+// avoids submitting a dust-sized bet just because a sliver of balance
+// remained after clamping. Independent of settings.min_viable_stake (a
+// Kelly-sizing concern); this one only ever fires post-cap.
+const MIN_STAKE_AFTER_BALANCE_CAP = 100;
 
 const ODDS_MOVEMENT_TOLERANCE = 0.1; // abort live placement if odds moved against us by more than this
 
@@ -102,7 +109,32 @@ export async function placeBetFlow(
   if (stakeDecision.abstain) {
     throw new AbstainError(stakeDecision.reason);
   }
-  const { stake, kellyFractionApplied, noEdgeFlat } = stakeDecision;
+  const { kellyFractionApplied, noEdgeFlat } = stakeDecision;
+
+  // Kelly sizing (processBet.ts/kelly.ts) works off settings.current_bankroll
+  // — our own tracked ledger, not BetPawa's real balance. That figure can
+  // drift from reality (a missed deposit, a misrecorded settlement, a prior
+  // ambiguous "balance didn't move as expected" failure that may or may not
+  // have actually deducted). The live page balance can't drift — it's
+  // ground truth — so it's read here, before committing to an amount, and
+  // used as a hard cap. Because each bet in a poll cycle re-reads this
+  // fresh, a stake that succeeds immediately reduces what the *next* bet in
+  // the same cycle can request too — no separate cross-bet bookkeeping
+  // needed, and the total placed across a cycle can never exceed the real
+  // balance. Seen live 2026-09-15: three sequential Kelly stakes (35,834 /
+  // 41,895 / 13,852 UGX against a ~50,134 UGX real balance) all failed
+  // identically with no money moving — this guards against that outcome
+  // whatever its exact cause turns out to be (balance, or a BetPawa-side
+  // max-stake limit smaller than any of these).
+  const availableBalance = await readBalance(page);
+  const balanceCapped = stakeDecision.stake > availableBalance;
+  const stake = Math.min(stakeDecision.stake, availableBalance);
+  if (stake < MIN_STAKE_AFTER_BALANCE_CAP) {
+    throw new AbstainError(
+      `real balance (${availableBalance.toFixed(2)}) is below the minimum worth attempting ` +
+        `(wanted ${stakeDecision.stake}, floor ${MIN_STAKE_AFTER_BALANCE_CAP})`,
+    );
+  }
 
   // Re-located fresh at click time via label-within-card, not clicked via
   // target.dataTestId directly — BetPawa reuses the same data-test-id across
@@ -124,7 +156,7 @@ export async function placeBetFlow(
   await page.fill(SELECTORS.betSlip.stakeInput, String(stake));
 
   if (opts.dryRun) {
-    return { observedOdds, stake, kellyFractionApplied, noEdgeFlat };
+    return { observedOdds, stake, kellyFractionApplied, noEdgeFlat, balanceCapped };
   }
 
   // Balance delta is the authoritative success/failure signal, not any
@@ -157,5 +189,5 @@ export async function placeBetFlow(
     // the balance delta; the real slip id is visible in BetPawa's "My Bets".
   }
 
-  return { observedOdds, stake, kellyFractionApplied, noEdgeFlat, slipRef };
+  return { observedOdds, stake, kellyFractionApplied, noEdgeFlat, balanceCapped, slipRef };
 }
