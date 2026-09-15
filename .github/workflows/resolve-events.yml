@@ -1,0 +1,48 @@
+name: Resolve events
+
+# Auto-approves a bet the moment its BetPawa URL resolves (see
+# src/cli/resolveEvents.ts) — 15 min after project-pi's analyze-matches
+# 05:05 UTC cron, giving it time to write today's picks first.
+#
+# 2026-09-15: split out of poll.yml — see run-once.yml's header comment for
+# why (GitHub Actions doesn't reliably fire multiple `cron:` entries sharing
+# one workflow file independently).
+on:
+  schedule:
+    - cron: "20 5 * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: poll-loop
+  cancel-in-progress: false
+
+jobs:
+  resolve-events:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Cache Playwright browser binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - run: npx playwright install --with-deps chromium
+
+      - name: Resolve BetPawa event URLs and auto-approve
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BETPAWA_PHONE: ${{ secrets.BETPAWA_PHONE }}
+          BETPAWA_PASSWORD: ${{ secrets.BETPAWA_PASSWORD }}
+          HEADLESS: "true"
+        run: npm run resolve-events

@@ -1,0 +1,66 @@
+name: Run once
+
+# Fully-autonomous mode (2026-08-16): no human reviews an individual bet
+# before it places. resolve-events.yml is what auto-approves a bet the
+# moment its BetPawa URL resolves; this job then places anything
+# 'approved'. Real odds are read live at execution time regardless of how
+# long a bet sat "approved" first, so this 30-minute cadence costs nothing
+# in practice.
+#
+# 2026-09-15: split out of poll.yml (which combined run-once/resolve-events/
+# capture-odds as three `cron:` entries in one workflow) after finding that
+# GitHub Actions does not reliably fire each cron independently when several
+# share one workflow file — run-once went ~4.5 hours without firing at all
+# while resolve-events/capture-odds's daily triggers ran hours late, each
+# apparently only firing when GitHub decided to process ONE of the three
+# overdue schedules rather than all of them. Splitting into separate
+# workflow files gives each its own independent GitHub scheduling queue —
+# the standard fix for this limitation. All three still share the
+# `poll-loop` concurrency group so they never run a second BetPawa session
+# concurrently.
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: poll-loop
+  # Never cancel a run in progress — it may be mid-way through placing a
+  # real bet. Runs queue instead of overlapping (realClient.ts assumes one
+  # BetPawa session at a time, same reason pollLoop.ts processes
+  # sequentially) — shared with resolve-events.yml/capture-odds.yml so none
+  # of the three ever overlap a BetPawa session.
+  cancel-in-progress: false
+
+jobs:
+  run-once:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Cache Playwright browser binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - run: npx playwright install --with-deps chromium
+
+      - name: Run one poll cycle
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BETPAWA_PHONE: ${{ secrets.BETPAWA_PHONE }}
+          BETPAWA_PASSWORD: ${{ secrets.BETPAWA_PASSWORD }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          HEADLESS: "true"
+        run: npm run run-once
