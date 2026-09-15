@@ -64,3 +64,18 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           HEADLESS: "true"
         run: npm run run-once
+
+      # 2026-09-15: screenshots (screenshot.ts) were being written to the
+      # runner's local disk and then discarded when the job ended — nothing
+      # ever uploaded them anywhere retrievable, on success OR failure.
+      # Added specifically to diagnose ambiguous post-confirm-click failures
+      # (balance didn't move as expected) where the only way to see what
+      # BetPawa actually showed is a screenshot of that exact moment.
+      - name: Upload placement screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: placement-screenshots-${{ github.run_id }}-${{ github.run_attempt }}
+          path: screenshots/
+          if-no-files-found: ignore
+          retention-days: 14

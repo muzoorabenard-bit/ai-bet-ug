@@ -62,10 +62,28 @@ export const realClient: BetPawaClient = {
       if (err instanceof PreSubmitError) {
         return { ok: false, dryRun, errorMessage: err.message, preSubmitFailure: true };
       }
+
+      // 2026-09-15: genuinely-ambiguous post-confirm failures (balance
+      // didn't move as expected) previously gave no way to see what BetPawa
+      // actually showed — only the balance delta. A screenshot here is a
+      // zero-selector-dependency way to see the real page state (an error
+      // toast, a stake-limit dialog, anything) without needing to know
+      // BetPawa's exact DOM in advance. Best-effort: a screenshot failure
+      // must never mask the real error.
+      let screenshotPath: string | undefined;
+      if (session) {
+        try {
+          screenshotPath = await captureConfirmation(session.page, bet.id);
+        } catch {
+          // ignored — see comment above
+        }
+      }
+
       return {
         ok: false,
         dryRun,
         errorMessage: err instanceof Error ? err.message : String(err),
+        screenshotPath,
       };
     } finally {
       if (session) await closeSession(session);

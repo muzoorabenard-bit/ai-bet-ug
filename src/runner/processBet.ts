@@ -152,7 +152,25 @@ export async function processBet(bet: RecommendedBet, settings: Settings): Promi
         return;
       }
 
-      throw new Error(result.errorMessage ?? "betPawaClient reported failure with no message");
+      // Genuinely-ambiguous post-confirm-click failure (balance didn't move
+      // as expected) — handled inline here, not via throw/catch below, so
+      // result.screenshotPath survives (a bare `throw new Error(message)`
+      // would lose it). No automatic retry: see the catch block's comment
+      // for why a blind retry here risks placing the bet twice.
+      const errorMessage = result.errorMessage ?? "betPawaClient reported failure with no message";
+      log.error({ errorMessage, screenshotPath: result.screenshotPath }, "placement failed");
+      await betPlacements.completePlacement(placement.id, {
+        status: "failed",
+        error_message: errorMessage,
+        screenshot_path: result.screenshotPath,
+      });
+      await recommendedBets.setStatus(bet.id, "failed", errorMessage);
+      await notifyTelegram(
+        `⚠️ PLACEMENT FAILED — needs review\n${bet.league}: ${bet.home_team} vs ${bet.away_team}\n` +
+          `${bet.market} — ${bet.selection}\n${errorMessage}` +
+          (result.screenshotPath ? `\n📸 Screenshot captured — see the "run-once" workflow run's artifacts on GitHub` : ""),
+      );
+      return;
     }
 
     await betPlacements.completePlacement(placement.id, {
