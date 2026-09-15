@@ -121,14 +121,20 @@ export async function placeBetFlow(
   // fresh, a stake that succeeds immediately reduces what the *next* bet in
   // the same cycle can request too — no separate cross-bet bookkeeping
   // needed, and the total placed across a cycle can never exceed the real
-  // balance. Seen live 2026-09-15: three sequential Kelly stakes (35,834 /
-  // 41,895 / 13,852 UGX against a ~50,134 UGX real balance) all failed
-  // identically with no money moving — this guards against that outcome
-  // whatever its exact cause turns out to be (balance, or a BetPawa-side
-  // max-stake limit smaller than any of these).
+  // balance.
   const availableBalance = await readBalance(page);
   const balanceCapped = stakeDecision.stake > availableBalance;
-  const stake = Math.min(stakeDecision.stake, availableBalance);
+  // Rounded to 2dp (currency), not just clamped — a raw Kelly float like
+  // 8839.223214285717 filled into BetPawa's stake input verbatim triggers
+  // its own "Please enter a valid stake" validation and disables the PLACE
+  // BET button, which surfaces here as the exact same generic "balance
+  // didn't move" error as an actual insufficient-funds rejection would.
+  // Root-caused 2026-09-15 via the screenshot captured on failure (see
+  // realClient.ts) — three real attempts at three very different stake
+  // sizes (full-Kelly and quarter-Kelly) all failed identically, and every
+  // screenshot showed this same malformed-input error, nothing to do with
+  // balance or a BetPawa-side stake limit.
+  const stake = Math.round(Math.min(stakeDecision.stake, availableBalance) * 100) / 100;
   if (stake < MIN_STAKE_AFTER_BALANCE_CAP) {
     throw new AbstainError(
       `real balance (${availableBalance.toFixed(2)}) is below the minimum worth attempting ` +
