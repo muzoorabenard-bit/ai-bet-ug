@@ -41,8 +41,8 @@ export async function setBookmakerEventUrl(id: number, url: string): Promise<voi
  * gone by deliberate choice — this is the only place a bet now transitions
  * pending_review -> approved. Conditional on status still being
  * 'pending_review' at the moment of the update, so this is safe to call
- * repeatedly / concurrently. Everything downstream (Kelly abstain, stake
- * caps, duplicate guard) is what's left to catch a bad pick — there is no
+ * repeatedly / concurrently. Everything downstream (stake-sizing abstain,
+ * stake caps, duplicate guard) is what's left to catch a bad pick — there is no
  * longer a human sanity check before this, and no automated stop-loss
  * either (the drawdown breaker / kill switch were removed 2026-09-14).
  */

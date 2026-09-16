@@ -5,15 +5,22 @@ export interface BetPawaExecutionResult {
   dryRun: boolean;
   submittedOdds?: number;
   stakePlaced?: number;
+  /** Bankroll fraction (e.g. 0.05 = 5%) the stake-sizing formula applied
+   * for this bet's model probability — see guardrails/stakeSizing.ts. Named
+   * kellyFractionApplied for historical reasons (Kelly sizing was replaced
+   * 2026-09-17); kept as-is rather than renamed across the DB column,
+   * repo, and every caller for a field that still holds the same shape of
+   * value (a bankroll fraction). */
   kellyFractionApplied?: number;
-  /** True when this stake is the flat NO_EDGE_BANKROLL_PCT override (see
-   * guardrails/kelly.ts) rather than a Kelly-derived amount — the model
-   * found no edge on this match but the user has chosen to bet anyway. */
+  /** Unused since 2026-09-17's move to pure probability-tiered sizing —
+   * there is no "no edge" concept anymore, every bet is sized by a tier.
+   * Left in place (always undefined going forward) rather than ripped out
+   * of the type/DB column for a field this shallow. */
   noEdgeFlat?: boolean;
-  /** True when the actually-submitted stake was reduced below what Kelly
-   * sizing wanted because it exceeded the real live BetPawa balance at
-   * placement time (see placeBet.ts) — settings.current_bankroll is our own
-   * tracked figure and can drift from what's really in the account. */
+  /** True when the actually-submitted stake was reduced below what
+   * stake-sizing wanted because it exceeded the real live BetPawa balance
+   * at placement time (see placeBet.ts) — settings.current_bankroll is our
+   * own tracked figure and can drift from what's really in the account. */
   balanceCapped?: boolean;
   slipRef?: string;
   screenshotPath?: string;
@@ -36,8 +43,10 @@ export type ResolveStakeResult =
  * Injected into the browser-automation layer (placeBet.ts) so the real
  * stake can be decided right when the real odds become available, without a
  * second page navigation. Owned by processBet.ts, which has bet/settings/
- * bankroll in scope — keeps all betting-decision logic (Kelly math, stake
- * guardrails) out of the Playwright layer.
+ * bankroll in scope — keeps all betting-decision logic (stake sizing, stake
+ * guardrails) out of the Playwright layer. observedOdds is still passed in
+ * for odds-movement-tolerance checks (see placeBet.ts) even though sizing
+ * itself (guardrails/stakeSizing.ts) no longer depends on it.
  */
 export type ResolveStake = (observedOdds: number) => Promise<ResolveStakeResult>;
 

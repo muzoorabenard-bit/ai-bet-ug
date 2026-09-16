@@ -11,9 +11,12 @@ async function main() {
     kickoff_at: kickoff.toISOString(),
     market: "1X2",
     selection: "Home",
-    // A real positive edge vs the stub client's fake odds (bookmaker_odds),
-    // so the Kelly stake-sizing path actually produces a stake instead of
-    // abstaining — see src/guardrails/kelly.ts.
+    // A valid model_probability so the stake-sizing path actually produces
+    // a stake instead of abstaining — see src/guardrails/stakeSizing.ts.
+    // bookmaker_odds/edge_pct below are no longer read by sizing itself
+    // (that moved to pure probability tiers 2026-09-17) but are kept
+    // populated since other code still reads them (e.g. placeBet.ts's
+    // odds-movement tolerance check).
     model_odds: 1 / 0.55,
     model_probability: 0.55,
     bookmaker_odds: 2.1,

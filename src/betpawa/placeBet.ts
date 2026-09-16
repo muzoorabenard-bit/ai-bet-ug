@@ -17,7 +17,7 @@ export interface PlaceBetFlowResult {
 // Floor below which a real-balance-capped stake isn't worth attempting —
 // avoids submitting a dust-sized bet just because a sliver of balance
 // remained after clamping. Independent of settings.min_viable_stake (a
-// Kelly-sizing concern); this one only ever fires post-cap.
+// stake-sizing concern); this one only ever fires post-cap.
 const MIN_STAKE_AFTER_BALANCE_CAP = 100;
 
 const ODDS_MOVEMENT_TOLERANCE = 0.1; // abort live placement if odds moved against us by more than this
@@ -38,7 +38,7 @@ export const SELECTION_LABELS: Record<string, Record<string, string>> = {
 /**
  * Navigates to the given bet's match page, locates the right market card and
  * selection button, verifies the odds on offer, resolves the real stake via
- * the injected callback (Kelly sizing happens in processBet.ts, not here —
+ * the injected callback (stake sizing happens in processBet.ts, not here —
  * see resolveStake's doc comment in betpawa/types.ts), and either:
  * - dryRun=true: stops before any confirm click, returns the observed odds/stake only.
  * - dryRun=false: clicks through to confirm and returns the slip reference.
@@ -111,8 +111,9 @@ export async function placeBetFlow(
   }
   const { kellyFractionApplied, noEdgeFlat } = stakeDecision;
 
-  // Kelly sizing (processBet.ts/kelly.ts) works off settings.current_bankroll
-  // — our own tracked ledger, not BetPawa's real balance. That figure can
+  // Stake sizing (processBet.ts/guardrails/stakeSizing.ts) works off
+  // settings.current_bankroll — our own tracked ledger, not BetPawa's real
+  // balance. That figure can
   // drift from reality (a missed deposit, a misrecorded settlement, a prior
   // ambiguous "balance didn't move as expected" failure that may or may not
   // have actually deducted). The live page balance can't drift — it's

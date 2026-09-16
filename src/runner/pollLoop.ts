@@ -19,7 +19,7 @@ export async function runOneCycle(): Promise<void> {
   // Sequential, not parallel: avoids concurrent BetPawa sessions racing on
   // one account/browser context. Re-fetches settings (specifically
   // current_bankroll) before each bet rather than reusing the snapshot from
-  // above — Kelly sizing (guardrails/kelly.ts) is now a function of
+  // above — stake sizing (guardrails/stakeSizing.ts) is a function of
   // current_bankroll, so on a multi-fixture cycle each bet must see the
   // balance after prior bets in this same cycle already staked (and after
   // any concurrent settlement write from project-pi), not a stale figure

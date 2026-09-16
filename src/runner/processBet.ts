@@ -3,7 +3,7 @@ import * as recommendedBets from "../db/recommendedBets.repo.js";
 import * as betPlacements from "../db/betPlacements.repo.js";
 import * as bankroll from "../db/bankroll.repo.js";
 import { checkPreflightGuardrails, checkStakeGuardrails } from "../guardrails/checkGuardrails.js";
-import { computeKellyStake } from "../guardrails/kelly.js";
+import { computeStake } from "../guardrails/stakeSizing.js";
 import { betPawaClient } from "../betpawa/index.js";
 import type { ResolveStake } from "../betpawa/types.js";
 import { notifyTelegram } from "../notify/telegram.js";
@@ -65,27 +65,29 @@ export async function processBet(bet: RecommendedBet, settings: Settings): Promi
   log.info({ dryRun, attemptNumber }, "placement started");
 
   // 3. The real stake is decided here, once the real odds are known (see
-  // resolveStake's doc comment in betpawa/types.ts) — fractional-Kelly sized
-  // by edge and current bankroll (see guardrails/kelly.ts) + a second
-  // guardrail pass against that number, never the flat recommended_stake
-  // Project Pi wrote days in advance.
-  const resolveStake: ResolveStake = async (observedOdds) => {
+  // resolveStake's doc comment in betpawa/types.ts) — sized purely by model
+  // confidence (see guardrails/stakeSizing.ts; 2026-09-17, replaced
+  // edge-over-market-price Kelly sizing per explicit user decision) + a
+  // second guardrail pass against that number, never the flat
+  // recommended_stake Project Pi wrote days in advance. observedOdds is
+  // still read (odds-movement tolerance is checked earlier in
+  // placeBet.ts) but no longer feeds the stake amount itself.
+  const resolveStake: ResolveStake = async () => {
     if (bet.model_probability === null) {
       return { abstain: true, reason: "recommended_bets.model_probability is not set — cannot decide a stake" };
     }
 
-    const kelly = computeKellyStake({
+    const sizing = computeStake({
       modelProbability: bet.model_probability,
-      odds: observedOdds,
       settings,
     });
 
-    if (kelly.abstain) {
-      return { abstain: true, reason: kelly.reason };
+    if (sizing.abstain) {
+      return { abstain: true, reason: sizing.reason };
     }
 
     const stakeGuardrailResult = checkStakeGuardrails({
-      stake: kelly.stake,
+      stake: sizing.stake,
       settings,
       stakePlacedTodayTotal,
     });
@@ -96,9 +98,8 @@ export async function processBet(bet: RecommendedBet, settings: Settings): Promi
 
     return {
       abstain: false,
-      stake: kelly.stake,
-      noEdgeFlat: kelly.noEdgeFlat,
-      kellyFractionApplied: kelly.kellyFraction,
+      stake: sizing.stake,
+      kellyFractionApplied: sizing.stakeTierPct,
     };
   };
 
@@ -199,8 +200,9 @@ export async function processBet(bet: RecommendedBet, settings: Settings): Promi
     );
 
     const label = dryRun ? "🧪 DRY RUN" : "✅ BET PLACED";
+    const tierPct = result.kellyFractionApplied ? `${(result.kellyFractionApplied * 100).toFixed(0)}% bankroll` : undefined;
     await notifyTelegram(
-      `${label}${result.noEdgeFlat ? " (⚠️ no edge — flat 2% bankroll stake by policy)" : ""}` +
+      `${label}${tierPct ? ` (${tierPct} tier)` : ""}` +
         `${result.balanceCapped ? " (⚠️ stake reduced to fit real BetPawa balance)" : ""}\n` +
         `${bet.league}: ${bet.home_team} vs ${bet.away_team}\n${bet.market} — ${bet.selection}\n` +
         `Stake: ${result.stakePlaced} UGX @ ${result.submittedOdds}` +

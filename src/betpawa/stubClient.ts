@@ -4,7 +4,8 @@ import type { BetPawaClient, BetPawaExecutionResult } from "./types.js";
  * Stub implementation used to prove the runner's guardrails/state-machine/
  * duplicate-guard end-to-end without ever launching a browser or touching
  * BetPawa. Still exercises the resolveStake callback (with a plausible fake
- * odds value) so the Kelly/guardrail path gets tested too, not just skipped.
+ * odds value) so the stake-sizing/guardrail path gets tested too, not just
+ * skipped.
  */
 export const stubClient: BetPawaClient = {
   async execute(bet, { dryRun, resolveStake }): Promise<BetPawaExecutionResult> {
