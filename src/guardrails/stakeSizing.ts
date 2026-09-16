@@ -27,11 +27,18 @@ export type StakeSizingResult =
 // probability-tiered bet on a short-priced, no-value favorite is exactly
 // the trade being made here. "bet every match" (2026-08-24) still holds —
 // there's no abstain path for low probability, only a smaller tier.
+// Raised 2026-09-17 (same day as the tiers themselves) from 5%/3%/2%/1% to
+// 15%/10%/5%/3% per explicit user decision to risk more on high-probability
+// picks. No daily/per-bet cap currently constrains this in practice —
+// settings.max_stake_per_bet/max_daily_stake_total are effectively
+// unlimited (1,000,000 each, set 2026-09-14) — so multiple high-probability
+// picks landing the same day can stack to a large fraction of bankroll (two
+// 85%+ picks losing the same day is a 30% bankroll hit).
 const TIERS: { minProbability: number; bankrollPct: number }[] = [
-  { minProbability: 0.85, bankrollPct: 0.05 },
-  { minProbability: 0.7, bankrollPct: 0.03 },
-  { minProbability: 0.55, bankrollPct: 0.02 },
-  { minProbability: 0, bankrollPct: 0.01 },
+  { minProbability: 0.85, bankrollPct: 0.15 },
+  { minProbability: 0.7, bankrollPct: 0.1 },
+  { minProbability: 0.55, bankrollPct: 0.05 },
+  { minProbability: 0, bankrollPct: 0.03 },
 ];
 
 export function computeStake(input: StakeSizingInput): StakeSizingResult {
